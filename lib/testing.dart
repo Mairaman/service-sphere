@@ -1,20 +1,40 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:service_sphere/screens/provider/earnings_screen.dart';
-import 'package:service_sphere/screens/provider/job_management_screen.dart';
-import 'package:service_sphere/screens/provider/provider_profile_screen.dart';
-import 'package:service_sphere/screens/seeker/chats_screen.dart';
-import 'package:service_sphere/screens/seeker/profile_screen.dart';
-import 'package:service_sphere/screens/seeker/provider_detail_screen.dart';
-import 'screens/auth/welcome_screen.dart';
-import 'screens/seeker/service_categories_screen.dart';
-import 'screens/seeker/service_seeker_home.dart';
-import 'utils/colors.dart';
+import 'package:provider/provider.dart';
+import 'package:service_sphere/firebase_options.dart';
+import 'package:service_sphere/providers/provider_provider.dart';
+import 'package:service_sphere/providers/user_provider.dart';
+import 'package:service_sphere/providers/booking_provider.dart';
+import 'package:service_sphere/providers/chat_provider.dart';
+import 'package:service_sphere/screens/Admin/admin_login.dart';
+import 'package:service_sphere/screens/auth/welcome_screen.dart';
+import 'package:service_sphere/screens/auth/login_screen.dart';
+import 'package:service_sphere/screens/seeker/service_seeker_home.dart';
+import 'package:service_sphere/screens/seeker/temp_initialize_categories_screen.dart';
+import 'package:service_sphere/utils/colors.dart';
 
-void main() {
-  runApp(ServiceSphere());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  // Initialize Firebase
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  
+   runApp(
+    MultiProvider(
+      providers: [
+    ChangeNotifierProvider(create: (_) => UserProvider()),
+    ChangeNotifierProvider(create: (_) => BookingProvider()),
+    ChangeNotifierProvider(create: (_) => ProviderProvider()),
+    ChangeNotifierProvider(create: (_) => ChatProvider()), // Add this
+  ],
+      child: MyApp(),
+    ),
+  );
 }
 
-class ServiceSphere extends StatelessWidget {
+class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -27,28 +47,11 @@ class ServiceSphere extends StatelessWidget {
           foregroundColor: AppColors.onPrimary,
           elevation: 0,
         ),
-        visualDensity: VisualDensity.adaptivePlatformDensity,
       ),
-      home: ServiceSeekerHome(),
+      home: AdminLoginScreen(),
       routes: {
-        '/welcome': (context) => WelcomeScreen(),
-        '/home': (context) => ServiceSeekerHome(),
-        '/categories': (context) => ServiceCategoriesScreen(),
-        '/chats': (context) => ChatsScreen(),
-        '/profile': (context) => ProfileScreen(),
-        '/job-management': (context) => JobManagementScreen(),
-        '/earnings': (context) => EarningsScreen(),
-        '/provider-profile': (context) => ProviderProfileScreen(),
-
-      },
-      onGenerateRoute: (settings) {
-        if (settings.name == '/provider-detail') {
-          final provider = settings.arguments as Map<String, dynamic>;
-          return MaterialPageRoute(
-            builder: (context) => ProviderDetailScreen(provider: provider),
-          );
-        }
-        return null;
+        '/seeker-home': (context) => ServiceSeekerHome(),
+        '/login': (context) => LoginScreen(),
       },
       debugShowCheckedModeBanner: false,
     );

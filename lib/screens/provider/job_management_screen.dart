@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:service_sphere/utils/colors.dart';
+import 'package:provider/provider.dart';
+import 'package:service_sphere/providers/booking_provider.dart';
 
 class JobManagementScreen extends StatefulWidget {
   const JobManagementScreen({Key? key}) : super(key: key);
@@ -10,6 +12,15 @@ class JobManagementScreen extends StatefulWidget {
 
 class _JobManagementScreenState extends State<JobManagementScreen> {
   int _selectedTab = 0; // 0: Pending, 1: Accepted, 2: Completed, 3: All
+
+  @override
+  void initState() {
+    super.initState();
+    // Load provider's bookings on screen initialization
+    Future.microtask(() {
+      Provider.of<BookingProvider>(context, listen: false).loadUserBookings(isProvider: true);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -96,17 +107,44 @@ class _JobManagementScreenState extends State<JobManagementScreen> {
   }
 
   Widget _buildJobList() {
-    final jobs = _getFilteredJobs();
-    
-    if (jobs.isEmpty) {
-      return _buildEmptyState();
-    }
+    final bookingProvider = Provider.of<BookingProvider>(context);
+    final allBookings = bookingProvider.bookings;
+
+    // Filter bookings based on selected tab
+    final filtered = allBookings.where((b) {
+      switch (_selectedTab) {
+        case 0:
+          return b.status.toLowerCase() == 'pending';
+        case 1:
+          return b.status.toLowerCase() == 'confirmed' || b.status.toLowerCase() == 'accepted';
+        case 2:
+          return b.status.toLowerCase() == 'completed';
+        case 3:
+        default:
+          return true;
+      }
+    }).toList();
+
+    if (filtered.isEmpty) return _buildEmptyState();
 
     return ListView.builder(
       padding: EdgeInsets.all(16),
-      itemCount: jobs.length,
+      itemCount: filtered.length,
       itemBuilder: (context, index) {
-        final job = jobs[index];
+        final b = filtered[index];
+        final job = {
+          'id': b.id,
+          'service': b.serviceType,
+          'customerName': b.seekerName,
+          'customerPhone': b.seekerPhone ?? '',
+          'date': b.formattedDate,
+          'time': b.timeSlot,
+          'duration': b.duration,
+          'price': b.totalAmount.toInt(),
+          'description': b.description,
+          'status': b.status,
+        };
+
         return _buildJobCard(job, context);
       },
     );
@@ -420,14 +458,11 @@ class _JobManagementScreenState extends State<JobManagementScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
-              setState(() {
-                job['status'] = 'accepted';
-              });
+              // call provider to update booking status
+              final bookingProvider = Provider.of<BookingProvider>(context, listen: false);
+              bookingProvider.updateBookingStatus(job['id'], 'confirmed');
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Job accepted successfully!'),
-                  backgroundColor: Colors.green,
-                ),
+                SnackBar(content: Text('Job accepted successfully!'), backgroundColor: Colors.green),
               );
             },
             child: Text('Accept'),
@@ -451,14 +486,10 @@ class _JobManagementScreenState extends State<JobManagementScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
-              setState(() {
-                job['status'] = 'declined';
-              });
+              final bookingProvider = Provider.of<BookingProvider>(context, listen: false);
+              bookingProvider.updateBookingStatus(job['id'], 'declined');
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Job declined'),
-                  backgroundColor: Colors.orange,
-                ),
+                SnackBar(content: Text('Job declined'), backgroundColor: Colors.orange),
               );
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -483,14 +514,10 @@ class _JobManagementScreenState extends State<JobManagementScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
-              setState(() {
-                job['status'] = 'completed';
-              });
+              final bookingProvider = Provider.of<BookingProvider>(context, listen: false);
+              bookingProvider.updateBookingStatus(job['id'], 'completed');
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Job marked as completed!'),
-                  backgroundColor: Colors.green,
-                ),
+                SnackBar(content: Text('Job marked as completed!'), backgroundColor: Colors.green),
               );
             },
             child: Text('Complete'),
@@ -560,73 +587,5 @@ class _JobManagementScreenState extends State<JobManagementScreen> {
   }
 
   // Data Methods
-  List<Map<String, dynamic>> _getFilteredJobs() {
-    final allJobs = _getMockJobs();
-    
-    switch (_selectedTab) {
-      case 0: // Pending
-        return allJobs.where((job) => job['status'].toLowerCase() == 'pending').toList();
-      case 1: // Accepted
-        return allJobs.where((job) => job['status'].toLowerCase() == 'accepted').toList();
-      case 2: // Completed
-        return allJobs.where((job) => job['status'].toLowerCase() == 'completed').toList();
-      case 3: // All
-        return allJobs;
-      default:
-        return allJobs;
-    }
-  }
-
-  List<Map<String, dynamic>> _getMockJobs() {
-    return [
-      {
-        'id': '1',
-        'service': 'Pipe Repair',
-        'customerName': 'Ali Ahmed',
-        'customerPhone': '+923001234567',
-        'date': '2024-01-20',
-        'time': '10:00 AM',
-        'duration': 2,
-        'price': 1000,
-        'description': 'Kitchen sink pipe is leaking',
-        'status': 'pending',
-      },
-      {
-        'id': '2',
-        'service': 'Tap Installation',
-        'customerName': 'Fatima Khan',
-        'customerPhone': '+923001234568',
-        'date': '2024-01-19',
-        'time': '2:00 PM',
-        'duration': 1,
-        'price': 500,
-        'description': 'Need new tap installed in bathroom',
-        'status': 'accepted',
-      },
-      {
-        'id': '3',
-        'service': 'Drain Cleaning',
-        'customerName': 'Usman Raza',
-        'customerPhone': '+923001234569',
-        'date': '2024-01-18',
-        'time': '11:00 AM',
-        'duration': 3,
-        'price': 1500,
-        'description': 'Main drain pipe is clogged',
-        'status': 'completed',
-      },
-      {
-        'id': '4',
-        'service': 'Water Heater Repair',
-        'customerName': 'Sara Javed',
-        'customerPhone': '+923001234570',
-        'date': '2024-01-22',
-        'time': '3:00 PM',
-        'duration': 2,
-        'price': 1200,
-        'description': 'Water heater not working properly',
-        'status': 'pending',
-      },
-    ];
-  }
+  // Data methods are handled by BookingProvider (real-time Firestore)
 }

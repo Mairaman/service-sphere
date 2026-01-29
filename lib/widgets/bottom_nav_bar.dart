@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:service_sphere/screens/seeker/chats_screen.dart';
+import 'package:service_sphere/screens/shared/chat_list_screen.dart';
 import 'package:service_sphere/screens/seeker/profile_screen.dart';
 import 'package:service_sphere/screens/seeker/service_seeker_home.dart';
 import '../screens/seeker/service_categories_screen.dart';
@@ -60,7 +60,7 @@ class BottomNavBar extends StatelessWidget {
         page = const ServiceCategoriesScreen();
         break;
       case 2:
-        page = const ChatsScreen();
+        page = const ChatListScreen();
         break;
       case 3:
         page = const ProfileScreen();

@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Allow authenticated users to read/write their own user data
+    match /users/{userId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow update: if request.auth != null && request.auth.uid == userId;
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Providers - readable by all authenticated users
+    match /providers/{providerId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.auth.uid == providerId;
+      allow update: if request.auth != null && request.auth.uid == providerId;
+      allow delete: if request.auth != null && request.auth.uid == providerId;
+    }
+
+    // Services - readable by all authenticated users
+    match /services/{serviceId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update: if request.auth != null;
+      allow delete: if request.auth != null;
+    }
+
+    // Seekers - readable by all authenticated users
+    match /seekers/{seekerId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.auth.uid == seekerId;
+      allow update: if request.auth != null && request.auth.uid == seekerId;
+      allow delete: if request.auth != null && request.auth.uid == seekerId;
+    }
+
+    // Bookings - authenticated users can read, create, and update their bookings
+    match /bookings/{bookingId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update: if request.auth != null;
+      allow delete: if request.auth != null;
+    }
+
+    // Chats - authenticated users can access all chats
+    match /chats/{chatId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update: if request.auth != null;
+      allow delete: if false;
+
+      // Messages in chats
+      match /messages/{messageId} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null;
+        allow update: if request.auth != null;
+        allow delete: if false;
+      }
+    }
+
+    // Ratings collection
+    match /ratings/{ratingId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update: if request.auth != null;
+      allow delete: if request.auth != null;
+    }
+  }
+}

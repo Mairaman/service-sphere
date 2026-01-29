@@ -1,5 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:service_sphere/utils/colors.dart';
+import 'package:provider/provider.dart';
+import 'package:service_sphere/providers/booking_provider.dart';
+import 'package:service_sphere/models/booking_model.dart';
+import 'package:service_sphere/screens/provider/provider_dashboard.dart';
+import 'package:service_sphere/screens/provider/job_management_screen.dart';
+import 'package:service_sphere/screens/provider/service_management_screen.dart';
+import 'package:service_sphere/screens/provider/provider_profile_screen.dart';
 
 class EarningsScreen extends StatefulWidget {
   const EarningsScreen({Key? key}) : super(key: key);
@@ -10,76 +17,37 @@ class EarningsScreen extends StatefulWidget {
 
 class _EarningsScreenState extends State<EarningsScreen> {
   String _selectedTimeFrame = 'This Week'; // This Week, This Month, All Time
-  List<Map<String, dynamic>> _paymentHistory = [];
+  int _currentTab = 0; // Add this for bottom nav tracking
 
   @override
   void initState() {
     super.initState();
-    _loadPaymentHistory();
-  }
-
-  void _loadPaymentHistory() {
-    // Mock payment data - in real app, this would come from API
-    setState(() {
-      _paymentHistory = [
-        {
-          'id': '1',
-          'customerName': 'Ali Ahmed',
-          'service': 'Pipe Repair',
-          'date': '2024-01-15',
-          'amount': 1000,
-          'status': 'completed',
-          'paymentMethod': 'cash',
-          'jobDuration': '2 hours',
-        },
-        {
-          'id': '2',
-          'customerName': 'Fatima Khan',
-          'service': 'Tap Installation',
-          'date': '2024-01-14',
-          'amount': 500,
-          'status': 'completed',
-          'paymentMethod': 'cash',
-          'jobDuration': '1 hour',
-        },
-        {
-          'id': '3',
-          'customerName': 'Usman Raza',
-          'service': 'Drain Cleaning',
-          'date': '2024-01-13',
-          'amount': 1500,
-          'status': 'pending',
-          'paymentMethod': 'cash',
-          'jobDuration': '3 hours',
-        },
-        {
-          'id': '4',
-          'customerName': 'Sara Javed',
-          'service': 'Water Heater Repair',
-          'date': '2024-01-12',
-          'amount': 1200,
-          'status': 'completed',
-          'paymentMethod': 'cash',
-          'jobDuration': '2 hours',
-        },
-        {
-          'id': '5',
-          'customerName': 'Bilal Mahmood',
-          'service': 'Pipe Replacement',
-          'date': '2024-01-11',
-          'amount': 800,
-          'status': 'completed',
-          'paymentMethod': 'cash',
-          'jobDuration': '1.5 hours',
-        },
-      ];
+    // Load provider bookings when screen opens
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final bookingProvider = Provider.of<BookingProvider>(context, listen: false);
+      bookingProvider.loadUserBookings(isProvider: true);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final earningsData = _calculateEarnings();
-    
+    final bookingProvider = Provider.of<BookingProvider>(context);
+
+    // build payment history from bookings (provider view)
+    final paymentHistory = bookingProvider.bookings.map((BookingModel b) {
+      return {
+        'id': b.id,
+        'customerName': b.seekerName,
+        'service': b.serviceType,
+        'date': b.formattedDate,
+        'amount': b.totalAmount.toInt(),
+        'status': b.status,
+        'paymentMethod': b.isPaid ? 'collected' : 'pending',
+        'jobDuration': '${b.duration} hours',
+      };
+    }).toList();
+
+    final earningsData = _calculateEarnings(paymentHistory);
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -111,7 +79,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
             SizedBox(height: 24),
             
             // Payment History
-            _buildPaymentHistory(),
+            _buildPaymentHistory(paymentHistory),
             SizedBox(height: 24),
             
             // Quick Stats
@@ -119,7 +87,71 @@ class _EarningsScreenState extends State<EarningsScreen> {
           ],
         ),
       ),
+      bottomNavigationBar: BottomNavigationBar(
+        backgroundColor: AppColors.surface,
+        selectedItemColor: AppColors.primary,
+        unselectedItemColor: AppColors.secondary,
+        currentIndex: _currentTab,
+        type: BottomNavigationBarType.fixed,
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.dashboard),
+            label: 'Dashboard',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.work),
+            label: 'Jobs',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.build),
+            label: 'Services',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person),
+            label: 'Profile',
+          ),
+        ],
+        onTap: (index) {
+          setState(() {
+            _currentTab = index;
+          });
+          _navigateToTab(index);
+        },
+      ),
     );
+  }
+
+  void _navigateToTab(int index) {
+    switch (index) {
+      case 0:
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const ProviderDashboard()),
+          (route) => false,
+        );
+        break;
+      case 1:
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const JobManagementScreen()),
+          (route) => false,
+        );
+        break;
+      case 2:
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const ServiceManagementScreen()),
+          (route) => false,
+        );
+        break;
+      case 3:
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const ProviderProfileScreen()),
+          (route) => false,
+        );
+        break;
+    }
   }
 
   Widget _buildEarningsOverview(Map<String, dynamic> earningsData) {
@@ -238,7 +270,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
     );
   }
 
-  Widget _buildPaymentHistory() {
+  Widget _buildPaymentHistory(List<Map<String, dynamic>> paymentHistory) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -254,7 +286,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
               ),
             ),
             Text(
-              '${_paymentHistory.length} Transactions',
+              '${paymentHistory.length} Transactions',
               style: TextStyle(
                 fontSize: 14,
                 color: AppColors.secondary,
@@ -264,10 +296,10 @@ class _EarningsScreenState extends State<EarningsScreen> {
         ),
         SizedBox(height: 16),
         
-        if (_paymentHistory.isEmpty)
+        if (paymentHistory.isEmpty)
           _buildEmptyPaymentHistory()
         else
-          ..._paymentHistory.map((payment) => _buildPaymentItem(payment)).toList(),
+          ...paymentHistory.map((payment) => _buildPaymentItem(payment)).toList(),
       ],
     );
   }
@@ -567,17 +599,17 @@ class _EarningsScreenState extends State<EarningsScreen> {
   }
 
   // Calculate earnings data based on selected time frame
-  Map<String, dynamic> _calculateEarnings() {
+  Map<String, dynamic> _calculateEarnings(List<Map<String, dynamic>> paymentHistory) {
     int totalEarnings = 0;
     int periodEarnings = 0;
     int pendingEarnings = 0;
     int completedJobs = 0;
     int pendingJobs = 0;
 
-    for (var payment in _paymentHistory) {
+    for (var payment in paymentHistory) {
       totalEarnings += payment['amount'] as int;
-      
-      if (payment['status'] == 'completed') {
+
+      if (payment['status'] == 'completed' || payment['status'] == 'confirmed') {
         completedJobs++;
         periodEarnings += payment['amount'] as int;
       } else if (payment['status'] == 'pending') {
@@ -586,8 +618,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
       }
     }
 
-    // For demo, we're using all payments as period earnings
-    // In real app, you'd filter by date based on _selectedTimeFrame
+    // For now, periodEarnings is total minus pending
     periodEarnings = totalEarnings - pendingEarnings;
 
     return {

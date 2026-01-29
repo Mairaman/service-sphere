@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:service_sphere/services/mock_data_services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+import 'package:service_sphere/providers/user_provider.dart';
+import 'package:service_sphere/screens/provider/service_management_screen.dart';
+import 'package:service_sphere/services/storage_service.dart';
 import 'package:service_sphere/utils/colors.dart';
+import 'package:service_sphere/widgets/common/loading_indicator.dart';
 
 class ProviderProfileScreen extends StatefulWidget {
   const ProviderProfileScreen({Key? key}) : super(key: key);
@@ -10,769 +15,207 @@ class ProviderProfileScreen extends StatefulWidget {
 }
 
 class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
-  final Map<String, dynamic> _providerData = {
-    ...MockDataService.currentProvider,
-    'workingHours': {
-      'monday': {'start': '09:00', 'end': '17:00', 'enabled': true},
-      'tuesday': {'start': '09:00', 'end': '17:00', 'enabled': true},
-      'wednesday': {'start': '09:00', 'end': '17:00', 'enabled': true},
-      'thursday': {'start': '09:00', 'end': '17:00', 'enabled': true},
-      'friday': {'start': '09:00', 'end': '17:00', 'enabled': true},
-      'saturday': {'start': '10:00', 'end': '14:00', 'enabled': false},
-      'sunday': {'start': '10:00', 'end': '14:00', 'enabled': false},
-    },
-    'portfolioImages': [
-      'https://picsum.photos/300/200?random=1',
-      'https://picsum.photos/300/200?random=2',
-      'https://picsum.photos/300/200?random=3',
-    ],
-  };
-
-  bool _isEditing = false;
+  final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _cnicController = TextEditingController();
+  final _professionController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _bioController = TextEditingController();
   final _hourlyRateController = TextEditingController();
-  final _descriptionController = TextEditingController();
-  final _serviceAreaController = TextEditingController();
+
+  List<String> _selectedSkills = [];
+  List<Map<String, dynamic>> _portfolioItems = [];
+  bool _isLoading = false;
+  bool _isEditing = false;
+
+  final List<String> _skillOptions = [
+    'Electrical',
+    'Plumbing',
+    'Carpentry',
+    'Painting',
+    'Cleaning',
+    'Cooking',
+    'Driving',
+    'Gardening',
+    'Tailoring',
+    'AC Repair',
+    'Welding',
+    'Masonry',
+    'Mechanical',
+    'Beauty',
+    'Tutoring',
+  ];
 
   @override
   void initState() {
     super.initState();
-    _loadProviderData();
+    _refreshAndLoadUserData();
   }
 
-  void _loadProviderData() {
-    _nameController.text = _providerData['fullName'];
-    _phoneController.text = _providerData['phone'];
-    _hourlyRateController.text = _providerData['hourlyRate'].toString();
-    _descriptionController.text = _providerData['description'] ?? '';
+  Future<void> _refreshAndLoadUserData() async {
+    final userProvider = Provider.of<UserProvider>(context, listen: false);
+    
+    // First, refresh user data from Firestore to ensure latest data is loaded
+    await userProvider.refreshUserData();
+    
+    // Then load into text fields
+    _loadUserData();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text('Provider Profile'),
-        backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.onPrimary,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: Icon(_isEditing ? Icons.save : Icons.edit),
-            onPressed: _isEditing ? _saveProfile : _startEditing,
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.all(16),
-        child: Column(
-          children: [
-            // Profile Header
-            _buildProfileHeader(),
-            SizedBox(height: 24),
-
-            // Availability Status
-            _buildAvailabilityCard(),
-            SizedBox(height: 16),
-
-            // Personal Information
-            _buildPersonalInfoCard(),
-            SizedBox(height: 16),
-
-            // Service Information
-            _buildServiceInfoCard(),
-            SizedBox(height: 16),
-
-            // Working Hours
-            _buildWorkingHoursCard(),
-            SizedBox(height: 16),
-
-            // Portfolio
-            _buildPortfolioCard(),
-            SizedBox(height: 16),
-
-            // Documents
-            _buildDocumentsCard(),
-          ],
-        ),
-      ),
-    );
+  void _loadUserData() {
+    final userProvider = Provider.of<UserProvider>(context, listen: false);
+    final user = userProvider.currentUser;
+    
+    if (user != null) {
+      setState(() {
+        _nameController.text = user.fullName;
+        _phoneController.text = user.phone;
+        _cnicController.text = user.cnic ?? '';
+        _addressController.text = user.address ?? '';
+        _bioController.text = '';
+        _portfolioItems = user.portfolio ?? [];
+      });
+    }
   }
 
-  Widget _buildProfileHeader() {
-    return Card(
-      elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: EdgeInsets.all(20),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 40,
-              backgroundColor: AppColors.primary.withOpacity(0.1),
-              child: Icon(Icons.person, size: 40, color: AppColors.primary),
-            ),
-            SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _providerData['fullName'],
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.onBackground,
-                    ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    _providerData['profession'],
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: AppColors.secondary,
-                    ),
-                  ),
-                  SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(Icons.star, color: Colors.amber, size: 16),
-                      SizedBox(width: 4),
-                      Text(
-                        '${_providerData['rating']} (${_providerData['totalJobs']} jobs)',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: AppColors.onBackground,
-                        ),
-                      ),
-                      SizedBox(width: 16),
-                      if (_providerData['isVerified'])
-                        Row(
-                          children: [
-                            Icon(Icons.verified, color: Colors.blue, size: 16),
-                            SizedBox(width: 4),
-                            Text(
-                              'Verified',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: Colors.blue,
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Future<void> _updateProfile() async {
+    if (!_formKey.currentState!.validate()) return;
 
-  Widget _buildAvailabilityCard() {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Availability Status',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.onBackground,
-                    ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    _providerData['isAvailable'] 
-                        ? 'Available for new jobs' 
-                        : 'Not available',
-                    style: TextStyle(
-                      color: AppColors.secondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Switch(
-              value: _providerData['isAvailable'],
-              onChanged: _isEditing ? (value) {
-                setState(() {
-                  _providerData['isAvailable'] = value;
-                });
-              } : null,
-              activeColor: AppColors.primary,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+    setState(() => _isLoading = true);
 
-  Widget _buildPersonalInfoCard() {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.person, color: AppColors.primary, size: 20),
-                SizedBox(width: 8),
-                Text(
-                  'Personal Information',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.onBackground,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 16),
-            _buildEditableField(
-              label: 'Full Name',
-              controller: _nameController,
-              icon: Icons.person,
-            ),
-            SizedBox(height: 12),
-            _buildEditableField(
-              label: 'Phone Number',
-              controller: _phoneController,
-              icon: Icons.phone,
-              keyboardType: TextInputType.phone,
-            ),
-            SizedBox(height: 12),
-            _buildReadOnlyField(
-              label: 'Email',
-              value: _providerData['email'],
-              icon: Icons.email,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+    try {
+      final userProvider = Provider.of<UserProvider>(context, listen: false);
+      final user = userProvider.currentUser!;
+      
+      // Update user model
+      user.fullName = _nameController.text.trim();
+      user.phone = _phoneController.text.trim();
+      user.cnic = _cnicController.text.trim();
+      user.address = _addressController.text.trim();
+      user.portfolio = _portfolioItems.isNotEmpty ? _portfolioItems : [];
 
-  Widget _buildServiceInfoCard() {
-    final services = _providerData['services'] as List<dynamic>? ?? [];
-    final serviceAreas = _providerData['serviceAreas'] as List<dynamic>? ?? [];
+      // Update in backend - this saves to Firestore
+      await userProvider.updateUser(user);
 
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.work, color: AppColors.primary, size: 20),
-                SizedBox(width: 8),
-                Text(
-                  'Service Information',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.onBackground,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 16),
-
-            // Hourly Rate
-            _buildEditableField(
-              label: 'Hourly Rate (PKR)',
-              controller: _hourlyRateController,
-              icon: Icons.attach_money,
-              keyboardType: TextInputType.number,
-            ),
-            SizedBox(height: 12),
-
-            // Experience Level
-            _buildReadOnlyField(
-              label: 'Experience Level',
-              value: _providerData['experience'],
-              icon: Icons.timeline,
-            ),
-            SizedBox(height: 12),
-
-            // Services
-            Text(
-              'Services Offered',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: AppColors.onBackground,
-              ),
-            ),
-            SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: services.map((service) {
-                return Chip(
-                  label: Text(service.toString()),
-                  backgroundColor: AppColors.primaryVariant,
-                );
-              }).toList(),
-            ),
-            SizedBox(height: 12),
-
-            // Service Areas
-            Text(
-              'Service Areas',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: AppColors.onBackground,
-              ),
-            ),
-            SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: serviceAreas.map((area) {
-                return Chip(
-                  label: Text(area.toString()),
-                  onDeleted: _isEditing ? () {
-                    setState(() {
-                      serviceAreas.remove(area);
-                    });
-                  } : null,
-                );
-              }).toList(),
-            ),
-            SizedBox(height: 8),
-            if (_isEditing) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _serviceAreaController,
-                      decoration: InputDecoration(
-                        hintText: 'Add service area...',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: 8),
-                  IconButton(
-                    icon: Icon(Icons.add),
-                    onPressed: () {
-                      if (_serviceAreaController.text.isNotEmpty) {
-                        setState(() {
-                          serviceAreas.add(_serviceAreaController.text);
-                          _serviceAreaController.clear();
-                        });
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ],
-
-            // Service Description
-            SizedBox(height: 12),
-            Text(
-              'Service Description',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: AppColors.onBackground,
-              ),
-            ),
-            SizedBox(height: 8),
-            TextField(
-              controller: _descriptionController,
-              maxLines: 3,
-              enabled: _isEditing,
-              decoration: InputDecoration(
-                hintText: 'Describe your services...',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildWorkingHoursCard() {
-    final workingHours = _providerData['workingHours'] as Map<String, dynamic>;
-
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.access_time, color: AppColors.primary, size: 20),
-                SizedBox(width: 8),
-                Text(
-                  'Working Hours',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.onBackground,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 16),
-            ..._buildWorkingHoursList(workingHours),
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _buildWorkingHoursList(Map<String, dynamic> workingHours) {
-    final days = [
-      {'key': 'monday', 'label': 'Monday'},
-      {'key': 'tuesday', 'label': 'Tuesday'},
-      {'key': 'wednesday', 'label': 'Wednesday'},
-      {'key': 'thursday', 'label': 'Thursday'},
-      {'key': 'friday', 'label': 'Friday'},
-      {'key': 'saturday', 'label': 'Saturday'},
-      {'key': 'sunday', 'label': 'Sunday'},
-    ];
-
-    return days.map((day) {
-      final dayData = workingHours[day['key']] as Map<String, dynamic>;
-      return Padding(
-        padding: EdgeInsets.only(bottom: 12),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 2,
-              child: Text(
-                day['label']!,
-                style: TextStyle(
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.onBackground,
-                ),
-              ),
-            ),
-            Switch(
-              value: dayData['enabled'],
-              onChanged: _isEditing ? (value) {
-                setState(() {
-                  dayData['enabled'] = value;
-                });
-              } : null,
-              activeColor: AppColors.primary,
-            ),
-            SizedBox(width: 16),
-            if (dayData['enabled']) ...[
-              Expanded(
-                child: Text(
-                  '${dayData['start']} - ${dayData['end']}',
-                  style: TextStyle(color: AppColors.secondary),
-                ),
-              ),
-              if (_isEditing)
-                IconButton(
-                  icon: Icon(Icons.edit, size: 18),
-                  onPressed: () => _editWorkingHours(day['key']!, dayData),
-                ),
-            ] else ...[
-              Expanded(
-                child: Text(
-                  'Not working',
-                  style: TextStyle(color: AppColors.hint),
-                ),
-              ),
-            ],
-          ],
+      setState(() {
+        _isEditing = false;
+      });
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Profile updated successfully'),
+          backgroundColor: Colors.green,
         ),
       );
-    }).toList();
-  }
-
-  Widget _buildPortfolioCard() {
-    final portfolioImages = _providerData['portfolioImages'] as List<dynamic>;
-
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.photo_library, color: AppColors.primary, size: 20),
-                SizedBox(width: 8),
-                Text(
-                  'Portfolio',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.onBackground,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 12),
-            Text(
-              'Showcase your work with photos',
-              style: TextStyle(color: AppColors.secondary),
-            ),
-            SizedBox(height: 12),
-            portfolioImages.isEmpty
-                ? _buildEmptyPortfolio()
-                : _buildPortfolioGrid(portfolioImages),
-            SizedBox(height: 12),
-            if (_isEditing)
-              ElevatedButton.icon(
-                onPressed: _addPortfolioImage,
-                icon: Icon(Icons.add_photo_alternate),
-                label: Text('Add Portfolio Image'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.onPrimary,
-                ),
-              ),
-          ],
+    } catch (e) {
+      print('Error updating profile: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error updating profile: $e'),
+          backgroundColor: Colors.red,
         ),
-      ),
-    );
+      );
+    } finally {
+      setState(() => _isLoading = false);
+    }
   }
 
-  Widget _buildEmptyPortfolio() {
-    return Container(
-      padding: EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        children: [
-          Icon(Icons.photo_library, size: 48, color: AppColors.secondary),
-          SizedBox(height: 8),
-          Text(
-            'No portfolio images',
-            style: TextStyle(color: AppColors.secondary),
-          ),
-        ],
-      ),
-    );
-  }
+  Future<void> _pickProfileImage() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
 
-  Widget _buildPortfolioGrid(List<dynamic> images) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-      ),
-      itemCount: images.length,
-      itemBuilder: (context, index) {
-        return Stack(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                image: DecorationImage(
-                  image: NetworkImage(images[index].toString()),
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
-            if (_isEditing)
-              Positioned(
-                top: 4,
-                right: 4,
-                child: GestureDetector(
-                  onTap: () => _removePortfolioImage(index),
-                  child: Container(
-                    padding: EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: Colors.red,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.close, size: 16, color: Colors.white),
-                  ),
-                ),
-              ),
-          ],
+    if (pickedFile != null) {
+      setState(() => _isLoading = true);
+      
+      try {
+        final storageService = StorageService();
+        final userProvider = Provider.of<UserProvider>(context, listen: false);
+        final user = userProvider.currentUser!;
+        
+        final imageUrl = await storageService.uploadProfileImage(
+          pickedFile.path,
+          user.id,
         );
-      },
-    );
-  }
-
-  Widget _buildDocumentsCard() {
-    final documents = _providerData['documents'] as List<dynamic>? ?? [];
-
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.folder, color: AppColors.primary, size: 20),
-                SizedBox(width: 8),
-                Text(
-                  'Documents',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.onBackground,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 12),
-            Text(
-              'Verification documents for your profile',
-              style: TextStyle(color: AppColors.secondary),
-            ),
-            SizedBox(height: 12),
-            ...documents.map((doc) => _buildDocumentItem(doc.toString())).toList(),
-            SizedBox(height: 8),
-            if (_isEditing)
-              ElevatedButton.icon(
-                onPressed: _addDocument,
-                icon: Icon(Icons.upload_file),
-                label: Text('Upload Document'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.onPrimary,
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDocumentItem(String document) {
-    return ListTile(
-      leading: Icon(Icons.description, color: AppColors.primary),
-      title: Text(document),
-      trailing: _isEditing ? IconButton(
-        icon: Icon(Icons.delete, color: Colors.red),
-        onPressed: () => _removeDocument(document),
-      ) : _providerData['isVerified'] 
-          ? Icon(Icons.verified, color: Colors.green)
-          : Icon(Icons.pending, color: Colors.orange),
-    );
-  }
-
-  Widget _buildEditableField({
-    required String label,
-    required TextEditingController controller,
-    required IconData icon,
-    TextInputType keyboardType = TextInputType.text,
-  }) {
-    return TextField(
-      controller: controller,
-      enabled: _isEditing,
-      keyboardType: keyboardType,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon),
-        border: OutlineInputBorder(),
-      ),
-    );
-  }
-
-  Widget _buildReadOnlyField({
-    required String label,
-    required String value,
-    required IconData icon,
-  }) {
-    return TextField(
-      controller: TextEditingController(text: value),
-      enabled: false,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon),
-        border: OutlineInputBorder(),
-      ),
-    );
-  }
-
-  // Action Methods
-  void _startEditing() {
-    setState(() {
-      _isEditing = true;
-    });
-  }
-
-  void _saveProfile() {
-    // Validate and save data
-    if (_nameController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Please enter your name')),
-      );
-      return;
+        
+        user.profilePicture = imageUrl;
+        await userProvider.updateUser(user);
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Profile picture updated')),
+        );
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to upload image: $e')),
+        );
+      } finally {
+        setState(() => _isLoading = false);
+      }
     }
-
-    if (_hourlyRateController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Please enter hourly rate')),
-      );
-      return;
-    }
-
-    // Update provider data
-    setState(() {
-      _providerData['fullName'] = _nameController.text;
-      _providerData['phone'] = _phoneController.text;
-      _providerData['hourlyRate'] = int.tryParse(_hourlyRateController.text) ?? 500;
-      _providerData['description'] = _descriptionController.text;
-      _isEditing = false;
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Profile updated successfully!'),
-        backgroundColor: Colors.green,
-      ),
-    );
   }
 
-  void _editWorkingHours(String day, Map<String, dynamic> dayData) {
+  Future<void> _pickPortfolioImage() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+
+    if (pickedFile != null) {
+      setState(() => _isLoading = true);
+      
+      try {
+        final storageService = StorageService();
+        final userProvider = Provider.of<UserProvider>(context, listen: false);
+        final user = userProvider.currentUser!;
+        
+        print('[Portfolio] Uploading image for user: ${user.id}');
+        
+        final imageUrl = await storageService.uploadPortfolioImage(
+          pickedFile.path,
+          user.id,
+        );
+        
+        print('[Portfolio] Image uploaded successfully: $imageUrl');
+        
+        setState(() {
+          _portfolioItems.add({
+            'id': DateTime.now().millisecondsSinceEpoch.toString(),
+            'providerId': user.id,
+            'imageUrl': imageUrl,
+            'title': 'New Portfolio Item',
+            'description': '',
+            'category': 'other',
+            'date': DateTime.now().toIso8601String(),
+            'beforeAfter': 'work_in_progress',
+          });
+        });
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Portfolio image added! Click Save to keep it.'),
+            backgroundColor: Colors.blue,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      } catch (e) {
+        print('[Portfolio] Error uploading image: $e');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to upload image: $e'),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      } finally {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  void _removePortfolioImage(int index) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Edit Working Hours for ${day.capitalize()}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: TextEditingController(text: dayData['start']),
-              decoration: InputDecoration(labelText: 'Start Time (HH:MM)'),
-              onChanged: (value) => dayData['start'] = value,
-            ),
-            SizedBox(height: 12),
-            TextField(
-              controller: TextEditingController(text: dayData['end']),
-              decoration: InputDecoration(labelText: 'End Time (HH:MM)'),
-              onChanged: (value) => dayData['end'] = value,
-            ),
-          ],
-        ),
+        title: Text('Remove Image'),
+        content: Text('Are you sure you want to remove this portfolio image?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -780,71 +223,628 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              setState(() {});
               Navigator.pop(context);
+              setState(() {
+                _portfolioItems.removeAt(index);
+              });
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Image removed! Click Save to confirm.'),
+                  backgroundColor: Colors.orange,
+                ),
+              );
             },
-            child: Text('Save'),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: Text('Remove'),
           ),
         ],
       ),
     );
   }
 
-  void _addPortfolioImage() {
-    // In real app, this would open image picker
-    setState(() {
-      final portfolioImages = _providerData['portfolioImages'] as List<dynamic>;
-      portfolioImages.add('https://picsum.photos/300/200?random=${portfolioImages.length + 1}');
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Portfolio image added (mock)')),
+  Widget _buildProfileHeader() {
+    final userProvider = Provider.of<UserProvider>(context);
+    final user = userProvider.currentUser;
+
+    return Card(
+      elevation: 2,
+      child: Padding(
+        padding: EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Stack(
+              children: [
+                CircleAvatar(
+                  radius: 50,
+                  backgroundImage: user?.profilePicture != null
+                      ? NetworkImage(user!.profilePicture!)
+                      : null,
+                  child: user?.profilePicture == null
+                      ? Icon(Icons.person, size: 50, color: Colors.white)
+                      : null,
+                  backgroundColor: AppColors.primary,
+                ),
+                Positioned(
+                  bottom: 0,
+                  right: 0,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      icon: Icon(Icons.camera_alt, color: Colors.white, size: 20),
+                      onPressed: _pickProfileImage,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 16),
+            Text(
+              user?.fullName ?? 'Provider',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: AppColors.onBackground,
+              ),
+            ),
+            SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.star, color: Colors.amber, size: 16),
+                SizedBox(width: 4),
+                Text(
+                  '${user?.rating ?? 0.0}',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                SizedBox(width: 8),
+                Text('•'),
+                SizedBox(width: 8),
+                Text('${user?.totalJobs ?? 0} jobs completed'),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
-  void _removePortfolioImage(int index) {
-    setState(() {
-      final portfolioImages = _providerData['portfolioImages'] as List<dynamic>;
-      portfolioImages.removeAt(index);
-    });
+  Widget _buildBasicInfo() {
+    return Card(
+      elevation: 2,
+      child: Padding(
+        padding: EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Basic Information',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.onBackground,
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(_isEditing ? Icons.check : Icons.edit),
+                  onPressed: () {
+                    if (_isEditing) {
+                      _updateProfile();
+                    } else {
+                      setState(() => _isEditing = true);
+                    }
+                  },
+                ),
+              ],
+            ),
+            SizedBox(height: 12),
+            if (_isEditing)
+              Form(
+                key: _formKey,
+                child: Column(
+                  children: [
+                    TextFormField(
+                      controller: _nameController,
+                      decoration: InputDecoration(
+                        labelText: 'Full Name',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Please enter your name';
+                        }
+                        return null;
+                      },
+                    ),
+                    SizedBox(height: 12),
+                    TextFormField(
+                      controller: _phoneController,
+                      decoration: InputDecoration(
+                        labelText: 'Phone Number',
+                        border: OutlineInputBorder(),
+                      ),
+                      keyboardType: TextInputType.phone,
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Please enter phone number';
+                        }
+                        return null;
+                      },
+                    ),
+                    SizedBox(height: 12),
+                    TextFormField(
+                      controller: _cnicController,
+                      decoration: InputDecoration(
+                        labelText: 'CNIC',
+                        border: OutlineInputBorder(),
+                        hintText: 'XXXXX-XXXXXXX-X',
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Please enter CNIC';
+                        }
+                        return null;
+                      },
+                    ),
+                    SizedBox(height: 12),
+                    TextFormField(
+                      controller: _professionController,
+                      decoration: InputDecoration(
+                        labelText: 'Profession',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    SizedBox(height: 12),
+                    TextFormField(
+                      controller: _addressController,
+                      decoration: InputDecoration(
+                        labelText: 'Address',
+                        border: OutlineInputBorder(),
+                      ),
+                      maxLines: 2,
+                    ),
+                  ],
+                ),
+              )
+            else
+              Column(
+                children: [
+                  _buildInfoRow('Full Name', _nameController.text),
+                  SizedBox(height: 12),
+                  _buildInfoRow('Phone Number', _phoneController.text),
+                  SizedBox(height: 12),
+                  _buildInfoRow('CNIC', _cnicController.text),
+                  SizedBox(height: 12),
+                  _buildInfoRow('Profession', _professionController.text),
+                  SizedBox(height: 12),
+                  _buildInfoRow('Address', _addressController.text),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
-  void _addDocument() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Add Document'),
-        content: Text('Document upload functionality will be implemented with backend integration.'),
+  Widget _buildInfoRow(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: AppColors.secondary,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        SizedBox(height: 4),
+        Text(
+          value.isEmpty ? '-' : value,
+          style: TextStyle(
+            fontSize: 16,
+            color: AppColors.onBackground,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSkillsSection() {
+    return Card(
+      elevation: 2,
+      child: Padding(
+        padding: EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Skills',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.onBackground,
+              ),
+            ),
+            SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _skillOptions.map((skill) {
+                final isSelected = _selectedSkills.contains(skill);
+                return FilterChip(
+                  label: Text(skill),
+                  selected: isSelected,
+                  onSelected: _isEditing ? (selected) {
+                    setState(() {
+                      if (selected) {
+                        _selectedSkills.add(skill);
+                      } else {
+                        _selectedSkills.remove(skill);
+                      }
+                    });
+                  } : null,
+                  selectedColor: AppColors.primary,
+                  checkmarkColor: Colors.white,
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHourlyRate() {
+    return Card(
+      elevation: 2,
+      child: Padding(
+        padding: EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Hourly Rate',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.onBackground,
+              ),
+            ),
+            SizedBox(height: 12),
+            TextFormField(
+              controller: _hourlyRateController,
+              decoration: InputDecoration(
+                labelText: 'Hourly Rate (PKR)',
+                border: OutlineInputBorder(),
+                prefixText: 'Rs ',
+              ),
+              enabled: _isEditing,
+              keyboardType: TextInputType.number,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBio() {
+    return Card(
+      elevation: 2,
+      child: Padding(
+        padding: EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'About Me',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.onBackground,
+              ),
+            ),
+            SizedBox(height: 12),
+            TextFormField(
+              controller: _bioController,
+              decoration: InputDecoration(
+                hintText: 'Tell customers about yourself and your services...',
+                border: OutlineInputBorder(),
+              ),
+              enabled: _isEditing,
+              maxLines: 4,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPortfolioSection() {
+    return Card(
+      elevation: 2,
+      child: Padding(
+        padding: EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Services',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.onBackground,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ServiceManagementScreen(),
+                      ),
+                    );
+                  },
+                  icon: Icon(Icons.add),
+                  label: Text('Manage'),
+                ),
+              ],
+            ),
+            SizedBox(height: 12),
+            Consumer<UserProvider>(
+              builder: (context, userProvider, _) {
+                final services = userProvider.currentUser?.services ?? [];
+                
+                if (services.isEmpty) {
+                  return Container(
+                    padding: EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey.shade300),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(Icons.work_outline, size: 40, color: Colors.grey),
+                        SizedBox(height: 8),
+                        Text('No services added yet'),
+                        Text('Add your first service to start getting jobs', style: TextStyle(fontSize: 12)),
+                        SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => ServiceManagementScreen(),
+                              ),
+                            );
+                          },
+                          child: Text('Add Service'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: services.map((service) {
+                    return Chip(
+                      label: Text(service),
+                      backgroundColor: AppColors.primary.withOpacity(0.1),
+                      labelStyle: TextStyle(color: AppColors.primary),
+                      onDeleted: null, // Can't delete from here - go to ServiceManagementScreen
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOldPortfolioSection() {
+    return Card(
+      elevation: 2,
+      child: Padding(
+        padding: EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Portfolio',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.onBackground,
+                  ),
+                ),
+                if (_isEditing)
+                  ElevatedButton.icon(
+                    onPressed: _pickPortfolioImage,
+                    icon: Icon(Icons.add_photo_alternate),
+                    label: Text('Add Image'),
+                  ),
+              ],
+            ),
+            SizedBox(height: 12),
+            if (_portfolioItems.isEmpty)
+              Container(
+                padding: EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  children: [
+                    Icon(Icons.photo_library, size: 40, color: Colors.grey),
+                    SizedBox(height: 8),
+                    Text('No portfolio images'),
+                    Text('Add images to showcase your work', style: TextStyle(fontSize: 12)),
+                  ],
+                ),
+              )
+            else
+              GridView.builder(
+                shrinkWrap: true,
+                physics: NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                ),
+                itemCount: _portfolioItems.length,
+                itemBuilder: (context, index) {
+                  final item = _portfolioItems[index];
+                  final imageUrl = item['imageUrl'] as String?;
+                  return Stack(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          color: Colors.grey.shade200,
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: imageUrl != null
+                              ? Image.network(
+                                  imageUrl,
+                                  fit: BoxFit.cover,
+                                  loadingBuilder: (context, child, loadingProgress) {
+                                    if (loadingProgress == null) return child;
+                                    return Center(
+                                      child: CircularProgressIndicator(
+                                        value: loadingProgress.expectedTotalBytes != null
+                                            ? loadingProgress.cumulativeBytesLoaded /
+                                                loadingProgress.expectedTotalBytes!
+                                            : null,
+                                      ),
+                                    );
+                                  },
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return Container(
+                                      color: Colors.grey.shade300,
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(Icons.broken_image, color: Colors.red, size: 24),
+                                          SizedBox(height: 4),
+                                          Text(
+                                            'Error',
+                                            style: TextStyle(fontSize: 10, color: Colors.red),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                )
+                              : Container(
+                                  color: Colors.grey.shade300,
+                                  child: Center(
+                                    child: Icon(Icons.photo, color: Colors.grey),
+                                  ),
+                                ),
+                        ),
+                      ),
+                      if (_isEditing)
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: GestureDetector(
+                            onTap: () => _removePortfolioImage(index),
+                            child: CircleAvatar(
+                              radius: 12,
+                              backgroundColor: Colors.red,
+                              child: Icon(Icons.close, size: 12, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Consumer<UserProvider>(
+          builder: (context, userProvider, _) {
+            final userName = userProvider.currentUser?.fullName ?? 'Profile';
+            return Text(userName);
+          },
+        ),
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.onPrimary,
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('OK'),
+          IconButton(
+            icon: Icon(Icons.work),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => ServiceManagementScreen(),
+                ),
+              );
+            },
           ),
         ],
       ),
-    );
-  }
-
-  void _removeDocument(String document) {
-    setState(() {
-      final documents = _providerData['documents'] as List<dynamic>;
-      documents.remove(document);
-    });
+      body: _isLoading
+          ? Center(child: LoadingIndicator())
+          : SingleChildScrollView(
+              padding: EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  _buildProfileHeader(),
+                  SizedBox(height: 20),
+                  _buildBasicInfo(),
+                  SizedBox(height: 20),
+                  _buildSkillsSection(),
+                  SizedBox(height: 20),
+                  _buildHourlyRate(),
+                  SizedBox(height: 20),
+                  _buildBio(),
+                  SizedBox(height: 20),
+                  _buildPortfolioSection(),
+                  SizedBox(height: 20),
+                  _buildOldPortfolioSection(),
+                  SizedBox(height: 30),
+                ],
+              ),
+            ),
+      );
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _cnicController.dispose();
+    _professionController.dispose();
+    _addressController.dispose();
+    _bioController.dispose();
     _hourlyRateController.dispose();
-    _descriptionController.dispose();
-    _serviceAreaController.dispose();
     super.dispose();
-  }
-}
-
-// Extension for string capitalization
-extension StringExtension on String {
-  String capitalize() {
-    return "${this[0].toUpperCase()}${this.substring(1)}";
   }
 }

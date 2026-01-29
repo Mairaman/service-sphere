@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:service_sphere/screens/seeker/home_screen.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:service_sphere/screens/seeker/service_seeker_home.dart';
 import 'package:service_sphere/services/mock_data_services.dart';
 import '../../utils/colors.dart';
 
 class RegistrationScreen extends StatefulWidget {
+  const RegistrationScreen({super.key});
+
   @override
   _RegistrationScreenState createState() => _RegistrationScreenState();
 }
@@ -35,6 +40,36 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   void _register() async {
     if (_formKey.currentState!.validate()) {
+      // Check Firebase initialization to provide a clear error if missing.
+      try {
+        if (Firebase.apps.isEmpty) {
+          if (!mounted) return;
+          setState(() { _isLoading = false; });
+          final proceed = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Firebase not initialized'),
+              content: const Text('Firebase is not configured for web.\n\n'
+                  'You can run `flutterfire configure` to generate web options, or continue without authentication for local testing.'),
+              actions: [
+                TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Configure')),
+                TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Continue (dev)')),
+              ],
+            ),
+          );
+
+          if (proceed == true) {
+            if (!mounted) return;
+            Navigator.pushAndRemoveUntil(
+              context,
+              MaterialPageRoute(builder: (context) => const ServiceSeekerHome()),
+              (route) => false,
+            );
+          }
+          return;
+        }
+      } catch (_) {}
+
       setState(() {
         _isLoading = true;
       });
@@ -63,36 +98,133 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         }
       }
 
-      // Simulate API call delay
-      await Future.delayed(Duration(seconds: 2));
 
-      setState(() {
-        _isLoading = false;
-      });
+      try {
+        // ignore: avoid_print
+        print('Step 1: Creating Firebase Auth user...');
+        // Create user with Firebase Auth
+        final userCredential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: _emailController.text.trim(),
+          password: _passwordController.text.trim(),
+        );
 
-      // Mock successful registration
-      print('✅ MOCK: Registration successful for ${_emailController.text}');
-      print('User Type: $_userType');
-      if (_userType == 'provider') {
-        print('Selected Services: $_selectedServices');
-        print('Experience: $_experienceLevel');
-        print('Hourly Rate: ${_hourlyRateController.text}');
-        print('Service Areas: $_serviceAreas');
+        final uid = userCredential.user?.uid;
+        if (uid == null) throw Exception('Failed to get user ID');
+        // ignore: avoid_print
+        print('Step 2: Auth user created with UID: $uid');
+
+        // Prepare user data for Firestore
+        final userData = <String, dynamic>{
+          'uid': uid,
+          'email': _emailController.text.trim(),
+          'name': _nameController.text.trim(),
+          'phone': _phoneController.text.trim(),
+          'role': _userType, // 'seeker' or 'provider'
+          'createdAt': DateTime.now().toIso8601String(),
+        };
+
+        // Add provider-specific fields
+        if (_userType == 'provider') {
+          userData['cnic'] = _cnicController.text.trim();
+          userData['services'] = _selectedServices;
+          userData['experience'] = _experienceLevel;
+          userData['hourlyRate'] = int.tryParse(_hourlyRateController.text) ?? 0;
+          userData['serviceAreas'] = _serviceAreas;
+          userData['selectedDocuments'] = _selectedDocuments;
+          userData['isAvailable'] = _isAvailable;
+          userData['bio'] = _serviceDescriptionController.text.trim();
+        }
+
+        // ignore: avoid_print
+        print('Step 3: Writing user data to Firestore...');
+        // Write user document to central 'users' collection
+        await FirebaseFirestore.instance.collection('users').doc(uid).set(userData);
+
+        // Also write to role-specific collection for easier queries and role-based actions
+        if (_userType == 'provider') {
+          final providerData = Map<String, dynamic>.from(userData);
+          // Providers may have additional fields or different structure; keep core fields
+          await FirebaseFirestore.instance.collection('providers').doc(uid).set(providerData);
+        } else if (_userType == 'seeker') {
+          final seekerData = Map<String, dynamic>.from(userData);
+          await FirebaseFirestore.instance.collection('seekers').doc(uid).set(seekerData);
+        } else if (_userType == 'admin') {
+          final adminData = Map<String, dynamic>.from(userData);
+          await FirebaseFirestore.instance.collection('admins').doc(uid).set(adminData);
+        }
+
+        // ignore: avoid_print
+        print('Step 4: User data written successfully to central and role-specific collections!');
+
+        if (!mounted) return;
+
+        setState(() {
+          _isLoading = false;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Account created successfully!'),
+            backgroundColor: AppColors.primary,
+          ),
+        );
+
+        // Navigate to home screen
+        if (!mounted) return;
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const ServiceSeekerHome()),
+          (route) => false,
+        );
+      } on FirebaseAuthException catch (e, st) {
+        if (!mounted) return;
+        setState(() {
+          _isLoading = false;
+        });
+
+        // ignore: avoid_print
+        print('FirebaseAuthException: ${e.code} - ${e.message}\n$st');
+
+        await showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Registration error'),
+            content: SingleChildScrollView(
+              child: Text('${e.code}: ${e.message}\n\n$st'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+      } catch (e, st) {
+        if (!mounted) return;
+        setState(() {
+          _isLoading = false;
+        });
+
+        // ignore: avoid_print
+        print('Exception during registration: $e\n$st');
+
+        await showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Registration error'),
+            content: SingleChildScrollView(
+              child: Text('$e\n\n$st'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
       }
-      
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Registration successful!'),
-          backgroundColor: AppColors.primary,
-        ),
-      );
-
-      // Navigate to home screen
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (context) => HomeScreen()),
-        (route) => false,
-      );
     }
   }
 
