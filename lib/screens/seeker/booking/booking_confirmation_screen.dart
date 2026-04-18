@@ -205,15 +205,31 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
       return (widget.service!.price * _duration).toDouble();
     }
     
-    // Try multiple ways to get price
+    // Try multiple ways to get price from provider
     final price = widget.provider['price'] ?? 
                       widget.provider['hourlyRate'] ?? 
                       widget.provider['hourly_rate'] ?? 
                       widget.provider['rate'] ?? 
-                      500;
+                      0;
     
-    final rate = (price is int) ? price : int.tryParse(price.toString()) ?? 500;
+    final rate = (price is int) ? price : int.tryParse(price.toString()) ?? 0;
     return (rate * _duration).toDouble();
+  }
+
+  double get _servicePrice {
+    // Get the actual service price per unit
+    if (widget.service != null && widget.service!.price > 0) {
+      return widget.service!.price.toDouble();
+    }
+    
+    // Fallback to provider price
+    final price = widget.provider['price'] ?? 
+                      widget.provider['hourlyRate'] ?? 
+                      widget.provider['hourly_rate'] ?? 
+                      widget.provider['rate'] ?? 
+                      0;
+    
+    return (price is int) ? price.toDouble() : double.tryParse(price.toString()) ?? 0;
   }
 
   Future<void> _createBooking() async {
@@ -419,9 +435,6 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = widget.provider;
-    final rawPrice = provider['price'] ?? provider['hourlyRate'] ?? 
-                     provider['hourly_rate'] ?? provider['rate'] ?? 500;
-    final price = (rawPrice is int) ? rawPrice : int.tryParse(rawPrice.toString()) ?? 500;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -435,7 +448,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Provider Info
+            // Service and Provider Info Card
             Card(
               elevation: 2,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -443,43 +456,71 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                 padding: EdgeInsets.all(16),
                 child: Row(
                   children: [
+                    // Provider Avatar
                     CircleAvatar(
-                      radius: 25,
+                      radius: 30,
                       backgroundColor: AppColors.primary.withOpacity(0.1),
                       backgroundImage: provider['profilePicture'] != null
                           ? NetworkImage(provider['profilePicture'])
                           : null,
                       child: provider['profilePicture'] == null
-                          ? Icon(Icons.person, color: AppColors.primary)
+                          ? Icon(Icons.person, color: AppColors.primary, size: 30)
                           : null,
                     ),
-                    SizedBox(width: 12),
+                    SizedBox(width: 16),
+                    // Service and Provider Info
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // Service Name
                           Text(
-                            provider['fullName'] ?? provider['name'] ?? 'booking.provider_name'.tr(),
+                            widget.service?.title ?? 'Service',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 16,
+                              color: AppColors.onBackground,
                             ),
                           ),
-                          Text(
-                            provider['category'] ?? 'booking.provider'.tr(),
-                            style: TextStyle(color: AppColors.secondary),
-                          ),
-                          SizedBox(height: 4),
+                          SizedBox(height: 8),
+                          // Category and Price Row
                           Row(
                             children: [
-                              Icon(Icons.star, color: Colors.amber, size: 16),
-                              SizedBox(width: 4),
-                              Text('${provider['rating']?.toStringAsFixed(1) ?? '0.0'}'),
-                              SizedBox(width: 8),
-                              Icon(Icons.attach_money, color: AppColors.primary, size: 16),
-                              SizedBox(width: 4),
-                              Text('Rs $price ${'seeker.per_unit'.tr()}'),
+                              Container(
+                                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  widget.service?.category ?? 'Service',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(width: 12),
+                              Text(
+                                'Rs ${_servicePrice.toStringAsFixed(0)}/${widget.service?.unit ?? 'unit'}',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                  color: AppColors.primary,
+                                ),
+                              ),
                             ],
+                          ),
+                          SizedBox(height: 8),
+                          // Provider Name
+                          Text(
+                            provider['fullName'] ?? provider['name'] ?? 'Provider',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w500,
+                              fontSize: 13,
+                              color: AppColors.onBackground,
+                            ),
                           ),
                         ],
                       ),
@@ -583,7 +624,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                 ),
                 Spacer(),
                 Text(
-                  'Rs ${(price * _duration).toStringAsFixed(0)}',
+                  'Rs ${(_servicePrice * _duration).toStringAsFixed(0)}',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -661,7 +702,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text('booking.service_cost'.tr(), style: TextStyle(color: AppColors.secondary)),
-                        Text('Rs ${price * _duration}', style: TextStyle(fontWeight: FontWeight.w500)),
+                        Text('Rs ${(_servicePrice * _duration).toStringAsFixed(0)}', style: TextStyle(fontWeight: FontWeight.w500)),
                       ],
                     ),
                     SizedBox(height: 8),

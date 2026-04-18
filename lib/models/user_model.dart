@@ -98,16 +98,35 @@ class UserModel {
     return data;
   }
 
+  // Helper function to parse DateTime from various formats
+  static DateTime _parseDateTime(dynamic value) {
+    if (value == null) return DateTime.now();
+    if (value is Timestamp) return value.toDate();
+    if (value is String) {
+      try {
+        return DateTime.parse(value);
+      } catch (e) {
+        print('Error parsing date string: $value, error: $e');
+        return DateTime.now();
+      }
+    }
+    return DateTime.now();
+  }
+
   // Create model from Firestore document - UPDATED
   factory UserModel.fromFirestore(DocumentSnapshot doc) {
     Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
     
-    // Handle nullable timestamp
-    Timestamp? lastLocationUpdateTimestamp = data['lastLocationUpdate'];
+    // Extract fullName with better defaults
+    String fullName = data['fullName']?.toString() ?? '';
+    if (fullName.isEmpty) {
+      // Try to get name from alternative fields
+      fullName = data['name']?.toString() ?? data['email']?.toString() ?? 'Unknown User';
+    }
     
     return UserModel(
       id: doc.id,
-      fullName: data['fullName']?.toString() ?? '',
+      fullName: fullName,
       email: data['email']?.toString() ?? '',
       phone: data['phone']?.toString() ?? '',
       userType: data['userType']?.toString() ?? 'seeker',
@@ -115,15 +134,15 @@ class UserModel {
       rating: (data['rating'] ?? 0).toDouble(),
       totalJobs: data['totalJobs'] ?? 0,
       address: data['address']?.toString(),
-      // createdAt may be a server timestamp that isn't resolved yet; fall back to now
-      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      // createdAt can be either Timestamp or String (ISO 8601)
+      createdAt: _parseDateTime(data['createdAt']),
       isVerified: data['isVerified'] ?? false,
       
       // New fields
       profilePicture: data['profilePicture']?.toString(),
       latitude: data['latitude']?.toDouble(),
       longitude: data['longitude']?.toDouble(),
-      lastLocationUpdate: lastLocationUpdateTimestamp?.toDate(),
+      lastLocationUpdate: _parseDateTime(data['lastLocationUpdate']),
       locationEnabled: data['locationEnabled'] ?? true,
       favorites: List<String>.from(data['favorites'] ?? []),
       portfolio: (data['portfolio'] as List<dynamic>?)
@@ -139,12 +158,16 @@ class UserModel {
 
   // Create model from JSON (Map)
   factory UserModel.fromJson(Map<String, dynamic> json) {
-    // Handle nullable timestamp
-    Timestamp? lastLocationUpdateTimestamp = json['lastLocationUpdate'];
+    // Extract fullName with better defaults
+    String fullName = json['fullName']?.toString() ?? '';
+    if (fullName.isEmpty) {
+      // Try to get name from alternative fields
+      fullName = json['name']?.toString() ?? json['email']?.toString() ?? 'Unknown User';
+    }
     
     return UserModel(
       id: json['id']?.toString() ?? '',
-      fullName: json['fullName']?.toString() ?? '',
+      fullName: fullName,
       email: json['email']?.toString() ?? '',
       phone: json['phone']?.toString() ?? '',
       userType: json['userType']?.toString() ?? 'seeker',
@@ -152,14 +175,14 @@ class UserModel {
       rating: (json['rating'] ?? 0).toDouble(),
       totalJobs: json['totalJobs'] ?? 0,
       address: json['address']?.toString(),
-      createdAt: (json['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      createdAt: _parseDateTime(json['createdAt']),
       isVerified: json['isVerified'] ?? false,
       
       // New fields
       profilePicture: json['profilePicture']?.toString(),
       latitude: json['latitude']?.toDouble(),
       longitude: json['longitude']?.toDouble(),
-      lastLocationUpdate: lastLocationUpdateTimestamp?.toDate(),
+      lastLocationUpdate: _parseDateTime(json['lastLocationUpdate']),
       locationEnabled: json['locationEnabled'] ?? true,
       favorites: List<String>.from(json['favorites'] ?? []),
       portfolio: (json['portfolio'] as List<dynamic>?)

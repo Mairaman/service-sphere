@@ -355,9 +355,18 @@ class AdminServices {
   /// Check if user is admin
   static Future<bool> isUserAdmin(String userId) async {
     try {
-      final doc = await _firestore.collection('users').doc(userId).get();
-      if (doc.exists) {
-        final data = doc.data() as Map<String, dynamic>;
+      // First, check if user exists in admins collection
+      final adminDoc = await _firestore.collection(FirestorePaths.admins).doc(userId).get();
+      if (adminDoc.exists) {
+        final data = adminDoc.data() as Map<String, dynamic>;
+        // Check if admin is active
+        return data['isActive'] != false; // Default to true if not specified
+      }
+      
+      // Fallback: check users collection for backward compatibility
+      final userDoc = await _firestore.collection('users').doc(userId).get();
+      if (userDoc.exists) {
+        final data = userDoc.data() as Map<String, dynamic>;
         return data['isAdmin'] == true;
       }
       return false;

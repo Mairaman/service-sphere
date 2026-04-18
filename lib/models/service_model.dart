@@ -37,6 +37,20 @@ class ServiceModel {
   });
 
   factory ServiceModel.fromJson(Map<String, dynamic> json) {
+    // Helper to parse DateTime safely
+    DateTime _parseDateTime(dynamic value) {
+      if (value == null) return DateTime.now();
+      if (value is Timestamp) return value.toDate();
+      if (value is String) {
+        try {
+          return DateTime.parse(value);
+        } catch (e) {
+          return DateTime.now();
+        }
+      }
+      return DateTime.now();
+    }
+    
     return ServiceModel(
       id: json['id'] ?? '',
       providerId: json['providerId'] ?? '',
@@ -47,9 +61,9 @@ class ServiceModel {
       unit: json['unit'] ?? 'per hour',
       images: List<String>.from(json['images'] ?? []),
       isActive: json['isActive'] ?? true,
-      createdAt: (json['createdAt'] as Timestamp).toDate(),
+      createdAt: _parseDateTime(json['createdAt']),
       updatedAt: json['updatedAt'] != null 
-          ? (json['updatedAt'] as Timestamp).toDate() 
+          ? _parseDateTime(json['updatedAt']) 
           : null,
       tags: List<String>.from(json['tags'] ?? []),
       duration: json['duration'],

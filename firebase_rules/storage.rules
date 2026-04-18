@@ -1,28 +1,39 @@
-echo rules_version = '2';
-echo service firebase.storage {
-echo   match /b/{bucket}/o {
-echo     // Profile pictures
-echo     match /profile_pictures/{fileName} {
-echo       allow read: if true;
-echo       allow write: if request.auth != null;
-echo     }
-echo     
-echo     // Portfolio images
-echo     match /portfolio_images/{fileName} {
-echo       allow read: if true;
-echo       allow write: if request.auth != null;
-echo     }
-echo     
-echo     // CNIC documents
-echo     match /cnic_documents/{fileName} {
-echo       allow read: if request.auth != null;
-echo       allow write: if request.auth != null;
-echo     }
-echo   }
-echo } > storage.rules
-
-// Chat images
-match /chat_images/{chatId}/{fileName} {
-  allow read: if request.auth != null;
-  allow write: if request.auth != null;
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Service images
+    match /service_images/{fileName} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    
+    // Portfolio images
+    match /portfolio_images/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    
+    // Profile images
+    match /profile_images/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Chat images
+    match /chat_images/{chatId}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
+    }
+    
+    // CNIC documents
+    match /cnic_documents/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
+    }
+    
+    // Catch-all - deny by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
 }

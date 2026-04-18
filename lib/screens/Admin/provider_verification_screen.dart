@@ -341,7 +341,7 @@ class _ProviderVerificationScreenState
         },
       ),
       bottomNavigationBar: AdminBottomNavBar(
-        currentRoute: '/admin-provider-verification',
+        currentRoute: '/admin-verification',
       ),
     );
   }

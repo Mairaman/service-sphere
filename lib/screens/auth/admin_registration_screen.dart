@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import 'package:service_sphere/providers/user_provider.dart';
+import 'package:service_sphere/screens/Admin/admin_dashboard.dart';
+import 'package:service_sphere/services/firestore_paths.dart';
 import '../../utils/colors.dart';
 
 class AdminRegistrationScreen extends StatefulWidget {
@@ -78,19 +80,49 @@ class _AdminRegistrationScreenState extends State<AdminRegistrationScreen> {
         longitude: 0.0,
       );
 
+      print('✅ User created in Firebase Auth');
+
+      // Get the current user
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        // Create admin document in admins collection
+        await FirebaseFirestore.instance
+            .collection(FirestorePaths.admins)
+            .doc(user.uid)
+            .set({
+              'id': user.uid,
+              'fullName': _fullNameController.text.trim(),
+              'email': _emailController.text.trim(),
+              'phone': _phoneController.text.trim(),
+              'userType': 'admin',
+              'isActive': true,
+              'createdAt': FieldValue.serverTimestamp(),
+              'updatedAt': FieldValue.serverTimestamp(),
+            });
+
+        print('✅ Admin document created in admins collection');
+      }
+
       print('✅ Admin registration successful');
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Admin registration successful'),
+            content: const Text('Admin registration successful! Redirecting to dashboard...'),
             backgroundColor: Colors.green,
             duration: const Duration(seconds: 2),
           ),
         );
 
-        // Navigate back or to home
-        Navigator.of(context).popUntil((route) => route.isFirst);
+        // Navigate directly to admin dashboard
+        Future.delayed(const Duration(seconds: 1), () {
+          if (mounted) {
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: (context) => const AdminDashboard()),
+              (route) => false,
+            );
+          }
+        });
       }
     } catch (e) {
       print('❌ Admin registration error: $e');

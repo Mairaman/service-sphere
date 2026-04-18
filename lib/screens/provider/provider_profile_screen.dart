@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:service_sphere/providers/user_provider.dart';
+import 'package:service_sphere/providers/theme_provider.dart';
 import 'package:service_sphere/screens/provider/service_management_screen.dart';
 import 'package:service_sphere/services/storage_service.dart';
 import 'package:service_sphere/utils/colors.dart';
 import 'package:service_sphere/widgets/common/loading_indicator.dart';
+import 'package:service_sphere/widgets/theme_settings_widget.dart';
 
 class ProviderProfileScreen extends StatefulWidget {
   const ProviderProfileScreen({Key? key}) : super(key: key);
@@ -797,6 +799,14 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.onPrimary,
         actions: [
+          IconButton(
+            icon: Icon(Icons.brightness_4),
+            onPressed: () {
+              final themeProvider = context.read<ThemeProvider>();
+              themeProvider.toggleDarkMode();
+            },
+            tooltip: 'Toggle Dark Mode',
+          ),
           IconButton(
             icon: Icon(Icons.work),
             onPressed: () {

@@ -156,7 +156,38 @@ class WelcomeScreen extends StatelessWidget {
                 
                 const SizedBox(height: 20),
                 
-                // Additional Info Card
+                // Admin Login Button
+                SizedBox(
+                  width: double.infinity,
+                  height: 55,
+                  child: OutlinedButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const AdminLoginScreen()),
+                      );
+                    },
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      side: BorderSide(
+                        color: AppColors.secondary,
+                        width: 2,
+                      ),
+                    ),
+                    child: Text(
+                      'Admin Login',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.secondary,
+                      ),
+                    ),
+                  ),
+                ),
+                
+                const SizedBox(height: 20),
                 Container(
                   width: double.infinity,
                   margin: const EdgeInsets.only(top: 30),
@@ -194,15 +225,6 @@ class WelcomeScreen extends StatelessWidget {
                           height: 1.5,
                         ),
                       ),
-                      ElevatedButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => AdminLoginScreen()),
-                          );
-                        },
-                        child: Text('auth.debug_database'.tr()),
-                      )
                     ],
                   ),
                 ),

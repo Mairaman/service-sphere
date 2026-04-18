@@ -15,7 +15,7 @@ class StorageService {
       
       print('[Storage] Reading file bytes...');
       final bytes = await xFile.readAsBytes();
-      print('[Storage] File size: ${bytes.length} bytes');
+      print('[Storage] File size: ${bytes.length} bytes (${(bytes.length / 1024 / 1024).toStringAsFixed(2)} MB)');
       
       // Get file extension to determine content type
       String ext = extension(xFile.path).toLowerCase();
@@ -26,14 +26,29 @@ class StorageService {
       
       SettableMetadata metadata = SettableMetadata(contentType: contentType);
       
-      print('[Storage] Uploading to Firebase Storage...');
-      if (kIsWeb) {
-        // For web, use putData
-        await ref.putData(bytes, metadata);
-      } else {
-        // For mobile/desktop, use putFile
-        File file = File(xFile.path);
-        await ref.putFile(file, metadata);
+      print('[Storage] Uploading to Firebase Storage (${(bytes.length / 1024 / 1024).toStringAsFixed(2)} MB)...');
+      
+      late TaskSnapshot snapshot;
+      try {
+        if (kIsWeb) {
+          // For web, use putData
+          print('[Storage] Using putData for web upload...');
+          snapshot = await ref.putData(bytes, metadata);
+        } else {
+          // For mobile/desktop, use putFile
+          print('[Storage] Using putFile for mobile/desktop upload...');
+          File file = File(xFile.path);
+          snapshot = await ref.putFile(file, metadata);
+        }
+        
+        print('[Storage] Upload task completed with state: ${snapshot.state}');
+        
+        if (snapshot.state != TaskState.success) {
+          throw Exception('Upload failed: ${snapshot.state}');
+        }
+      } catch (uploadError) {
+        print('[Storage] Upload error during task: $uploadError');
+        rethrow;
       }
       
       print('[Storage] Getting download URL...');
@@ -42,6 +57,14 @@ class StorageService {
       return downloadUrl;
     } catch (e) {
       print('[Storage] Upload error: $e');
+      // Provide more specific error messages
+      if (e.toString().contains('Permission denied')) {
+        throw Exception('Firebase Storage permission denied. Check your Firestore rules.');
+      } else if (e.toString().contains('network')) {
+        throw Exception('Network error. Please check your internet connection.');
+      } else if (e.toString().contains('timeout')) {
+        throw Exception('Upload timeout. Please try with a smaller image.');
+      }
       throw Exception('Failed to upload service image: $e');
     }
   }
@@ -54,7 +77,7 @@ class StorageService {
       
       print('[Storage] Reading file bytes...');
       final bytes = await xFile.readAsBytes();
-      print('[Storage] File size: ${bytes.length} bytes');
+      print('[Storage] File size: ${bytes.length} bytes (${(bytes.length / 1024 / 1024).toStringAsFixed(2)} MB)');
       
       // Get file extension to determine content type
       String ext = extension(xFile.path).toLowerCase();
@@ -65,14 +88,29 @@ class StorageService {
       
       SettableMetadata metadata = SettableMetadata(contentType: contentType);
       
-      print('[Storage] Uploading to Firebase Storage...');
-      if (kIsWeb) {
-        // For web, use putData
-        await ref.putData(bytes, metadata);
-      } else {
-        // For mobile/desktop, use putFile
-        File file = File(xFile.path);
-        await ref.putFile(file, metadata);
+      print('[Storage] Uploading to Firebase Storage (${(bytes.length / 1024 / 1024).toStringAsFixed(2)} MB)...');
+      
+      late TaskSnapshot snapshot;
+      try {
+        if (kIsWeb) {
+          // For web, use putData
+          print('[Storage] Using putData for web upload...');
+          snapshot = await ref.putData(bytes, metadata);
+        } else {
+          // For mobile/desktop, use putFile
+          print('[Storage] Using putFile for mobile/desktop upload...');
+          File file = File(xFile.path);
+          snapshot = await ref.putFile(file, metadata);
+        }
+        
+        print('[Storage] Upload task completed with state: ${snapshot.state}');
+        
+        if (snapshot.state != TaskState.success) {
+          throw Exception('Upload failed: ${snapshot.state}');
+        }
+      } catch (uploadError) {
+        print('[Storage] Upload error during task: $uploadError');
+        rethrow;
       }
       
       print('[Storage] Getting download URL...');
@@ -81,6 +119,14 @@ class StorageService {
       return downloadUrl;
     } catch (e) {
       print('[Storage] Portfolio upload error: $e');
+      // Provide more specific error messages
+      if (e.toString().contains('Permission denied')) {
+        throw Exception('Firebase Storage permission denied. Check your Firestore rules.');
+      } else if (e.toString().contains('network')) {
+        throw Exception('Network error. Please check your internet connection.');
+      } else if (e.toString().contains('timeout')) {
+        throw Exception('Upload timeout. Please try with a smaller image.');
+      }
       throw Exception('Failed to upload portfolio image: $e');
     }
   }

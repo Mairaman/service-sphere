@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'provider_detail_screen.dart';
 import 'favorites_screen.dart';
 import 'booking/booking_history_screen.dart';
@@ -9,6 +10,8 @@ import '../../models/user_model.dart';
 import '../../widgets/bottom_nav_bar.dart';
 import 'payment_history_screen.dart';
 import 'edit_profile_screen.dart';
+import '../../providers/theme_provider.dart';
+import '../../widgets/theme_settings_widget.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -847,9 +850,11 @@ class ProfileScreen extends StatelessWidget {
             fontWeight: FontWeight.bold,
           ),
         ),
-        content: Text(
-          'App settings will be available in the next update.',
-          style: TextStyle(color: AppColors.onBackground),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ThemeSettingsWidget(),
+          ],
         ),
         actions: [
           TextButton(

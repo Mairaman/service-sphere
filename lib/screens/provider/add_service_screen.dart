@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -39,6 +41,7 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
   List<String> _images = [];
   bool _isActive = true;
   bool _isLoading = false;
+  bool _isUploadingImage = false;
 
   final List<String> _unitOptions = ['per hour', 'per job', 'per item', 'per day', 'per month'];
 
@@ -72,16 +75,16 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
 
     if (pickedFile != null) {
       print('[AddService] Image selected: ${pickedFile.name}');
-      setState(() => _isLoading = true);
+      setState(() => _isUploadingImage = true);
       
       try {
         final storageService = StorageService();
         print('[AddService] Starting upload...');
         final imageUrl = await storageService.uploadServiceImageFromXFile(pickedFile).timeout(
-          Duration(seconds: 60),
+          Duration(seconds: 120), // Increased from 60 to 120 seconds for larger files
           onTimeout: () {
-            print('[AddService] Upload timed out after 60 seconds');
-            throw TimeoutException('Image upload timed out');
+            print('[AddService] Upload timed out after 120 seconds');
+            throw TimeoutException('Image upload timed out. Please try a smaller image or check your internet connection.');
           },
         );
         
@@ -102,22 +105,22 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
         print('[AddService] Timeout error: $e');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Upload timed out. Please try a smaller image.'),
+            content: Text(e.message ?? 'Upload timed out'),
             backgroundColor: Colors.red,
-            duration: Duration(seconds: 3),
+            duration: Duration(seconds: 4),
           ),
         );
       } catch (e) {
         print('[AddService] Error uploading image: $e');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to upload image: $e'),
+            content: Text('Error: $e'),
             backgroundColor: Colors.red,
-            duration: Duration(seconds: 3),
+            duration: Duration(seconds: 4),
           ),
         );
       } finally {
-        setState(() => _isLoading = false);
+        setState(() => _isUploadingImage = false);
       }
     }
   }
@@ -480,9 +483,20 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
                               children: [
                                 Text('Service Images', style: TextStyle(fontWeight: FontWeight.bold)),
                                 ElevatedButton.icon(
-                                  onPressed: _pickImage,
-                                  icon: Icon(Icons.add_photo_alternate),
-                                  label: Text('Add Image'),
+                                  onPressed: _isUploadingImage ? null : _pickImage,
+                                  icon: _isUploadingImage
+                                      ? SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            valueColor: AlwaysStoppedAnimation<Color>(
+                                              AppColors.onPrimary,
+                                            ),
+                                          ),
+                                        )
+                                      : Icon(Icons.add_photo_alternate),
+                                  label: Text(_isUploadingImage ? 'Uploading...' : 'Add Image'),
                                 ),
                               ],
                             ),

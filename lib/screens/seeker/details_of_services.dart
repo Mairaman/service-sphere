@@ -266,15 +266,49 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   }
 
   Widget _buildProviderInfoCard(Map<String, dynamic> provider, BuildContext context) {
+    return FutureBuilder<DocumentSnapshot>(
+      future: FirebaseFirestore.instance
+          .collection('providers')
+          .doc(provider['id'] ?? widget.service.providerId)
+          .get(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Card(
+            elevation: 2,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
+        }
+
+        if (!snapshot.hasData || !snapshot.data!.exists) {
+          // Fallback to provided data if not found in providers collection
+          return _buildProviderInfoCardContent(provider, context);
+        }
+
+        // Use fresh data from Firestore
+        final providerData = {...provider, ...snapshot.data!.data() as Map<String, dynamic>};
+        return _buildProviderInfoCardContent(providerData, context);
+      },
+    );
+  }
+
+  Widget _buildProviderInfoCardContent(Map<String, dynamic> provider, BuildContext context) {
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: InkWell(
         onTap: () {
+          final providerId = provider['id'] ?? widget.service.providerId;
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => ProviderPortfolioScreen(provider: provider),
+              builder: (context) => ProviderPortfolioScreen(
+                provider: provider,
+                providerId: providerId,
+              ),
             ),
           );
         },
@@ -301,7 +335,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          provider["name"] ?? provider["fullName"] ?? "booking.provider".tr(),
+                          provider["fullName"] ?? provider["name"] ?? "booking.provider".tr(),
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -309,7 +343,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          provider["profession"] ?? "booking.provider".tr(),
+                          provider["profession"] ?? "Service Provider",
                           style: TextStyle(
                             color: AppColors.secondary,
                           ),

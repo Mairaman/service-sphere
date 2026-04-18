@@ -137,7 +137,7 @@ class _UsersListScreenState extends State<UsersListScreen> {
                         leading: CircleAvatar(
                           backgroundColor: AppColors.primary.withOpacity(0.3),
                           child: Text(
-                            user.fullName[0],
+                            user.fullName.isNotEmpty ? user.fullName[0] : '?',
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -161,8 +161,7 @@ class _UsersListScreenState extends State<UsersListScreen> {
                         onTap: () {
                           Navigator.pushNamed(
                             context,
-                            '/admin-user-detail',
-                            arguments: user.id,
+                            '/admin-user-detail/${user.id}',
                           );
                         },
                       ),

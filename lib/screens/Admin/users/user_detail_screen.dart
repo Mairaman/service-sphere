@@ -155,7 +155,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                         radius: 40,
                         backgroundColor: Colors.white.withOpacity(0.3),
                         child: Text(
-                          user.fullName[0],
+                          user.fullName.isNotEmpty ? user.fullName[0] : '?',
                           style: const TextStyle(
                             fontSize: 32,
                             fontWeight: FontWeight.bold,

@@ -40,7 +40,7 @@ class _AdminBottomNavBarState extends State<AdminBottomNavBar> {
         return 0;
       case '/admin-users':
         return 1;
-      case '/admin-provider-verification':
+      case '/admin-verification':
         return 2;
       case '/admin-categories':
         return 3;
@@ -73,8 +73,8 @@ class _AdminBottomNavBarState extends State<AdminBottomNavBar> {
         break;
       case 2:
         widget.onProviderVerification?.call();
-        if (widget.currentRoute != '/admin-provider-verification') {
-          Navigator.pushReplacementNamed(context, '/admin-provider-verification');
+        if (widget.currentRoute != '/admin-verification') {
+          Navigator.pushReplacementNamed(context, '/admin-verification');
         }
         break;
       case 3:

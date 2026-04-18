@@ -29,15 +29,27 @@ class AdminModel {
   factory AdminModel.fromFirestore(DocumentSnapshot doc) {
     Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
     
+    // Helper to parse DateTime safely
+    DateTime _parseDateTime(dynamic value) {
+      if (value == null) return DateTime.now();
+      if (value is Timestamp) return value.toDate();
+      if (value is String) {
+        try {
+          return DateTime.parse(value);
+        } catch (e) {
+          return DateTime.now();
+        }
+      }
+      return DateTime.now();
+    }
+    
     return AdminModel(
       id: doc.id,
       email: data['email'] ?? '',
       name: data['name'] ?? 'Admin',
       role: data['role'] ?? 'moderator',
-      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      lastLogin: data['lastLogin'] != null 
-          ? (data['lastLogin'] as Timestamp).toDate()
-          : null,
+      createdAt: _parseDateTime(data['createdAt']),
+      lastLogin: _parseDateTime(data['lastLogin']),
       permissions: List<String>.from(data['permissions'] ?? []),
       isActive: data['isActive'] ?? true,
     );

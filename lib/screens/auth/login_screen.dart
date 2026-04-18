@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:provider/provider.dart';
 import 'package:service_sphere/firebase_options.dart';
 import 'package:service_sphere/screens/seeker/service_seeker_home.dart';
 import 'package:service_sphere/screens/provider/provider_dashboard.dart';
@@ -11,6 +11,7 @@ import 'package:service_sphere/widgets/language_selector_widget.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:service_sphere/providers/user_provider.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -111,7 +112,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       Navigator.of(context).pop();
 
-      // Get userType from Firestore (supports legacy 'role' field as fallback)
+      // Get userType from Firestore
       final uid = cred.user?.uid;
       String userType = 'seeker'; // Default
 
@@ -135,11 +136,27 @@ class _LoginScreenState extends State<LoginScreen> {
             }
           }
         } catch (e) {
-          // Continue with default if Firestore fails
+          print('Error getting user type: $e');
+          // Continue with default
+        }
+      }
+
+      // Give UserProvider time to update via auth state changes
+      await Future.delayed(const Duration(milliseconds: 500));
+
+      // Refresh UserProvider with latest data
+      if (mounted) {
+        try {
+          final userProvider = Provider.of<UserProvider>(context, listen: false);
+          await userProvider.refreshUserData();
+        } catch (e) {
+          print('Error refreshing user data: $e');
         }
       }
 
       // Navigate based on userType
+      if (!mounted) return;
+      
       Widget targetScreen;
       if (userType == 'provider') {
         targetScreen = const ProviderDashboard();
@@ -149,7 +166,6 @@ class _LoginScreenState extends State<LoginScreen> {
         targetScreen = const ServiceSeekerHome();
       }
 
-      if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (context) => targetScreen),
@@ -219,7 +235,7 @@ class _LoginScreenState extends State<LoginScreen> {
         
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Login failed. Please try again'),
+            content: Text('Login failed: $e'),
             backgroundColor: AppColors.error,
           ),
         );

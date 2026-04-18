@@ -65,6 +65,20 @@ class BookingModel {
       _validateBookingData(data);
     }
 
+    // Helper to parse DateTime safely
+    DateTime _parseDateTime(dynamic value) {
+      if (value == null) return DateTime.now();
+      if (value is Timestamp) return value.toDate();
+      if (value is String) {
+        try {
+          return DateTime.parse(value);
+        } catch (e) {
+          return DateTime.now();
+        }
+      }
+      return DateTime.now();
+    }
+
     return BookingModel(
       id: doc.id,
       seekerId: data['seekerId'] ?? '',
@@ -74,18 +88,14 @@ class BookingModel {
       serviceType: data['serviceType'] ?? 'General Service',
       category: data['category'] ?? 'General',
       description: data['description'] ?? '',
-      bookingDate: data['bookingDate'] != null 
-          ? (data['bookingDate'] as Timestamp).toDate()
-          : DateTime.now(),
+      bookingDate: _parseDateTime(data['bookingDate']),
       timeSlot: data['timeSlot'] ?? 'Anytime',
       duration: data['duration'] != null ? (data['duration'] as int) : 1,
       totalAmount: data['totalAmount'] != null 
           ? (data['totalAmount'] as num).toDouble()
           : 0.0,
       status: data['status'] ?? 'pending',
-      createdAt: data['createdAt'] != null
-          ? (data['createdAt'] as Timestamp).toDate()
-          : DateTime.now(),
+      createdAt: _parseDateTime(data['createdAt']),
       address: data['address'],
       seekerPhone: data['seekerPhone'],
       providerPhone: data['providerPhone'],
