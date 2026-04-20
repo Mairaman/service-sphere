@@ -50,7 +50,7 @@ void main() async {
   final themeProvider = ThemeProvider();
   await themeProvider.initialize();
 
-  runApp(
+  runApp( 
     EasyLocalization(
       supportedLocales: LanguageProvider.supportedLocales,
       path: 'assets/translations',
